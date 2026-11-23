@@ -252,3 +252,136 @@ def return_histograms(dataframe: pd.DataFrame):
         plt.legend()
         
         plt.show()
+
+
+def return_histograms_zoom(dataframe: pd.DataFrame):
+    """
+    This will display a series of histograms with summary statistics labeled.
+    It accepts a pandas DataFrame with Returns data. Row Index of dates. 
+    Columns of different tickers.
+    It Depends on our helper-function summary_statistics_table()
+    """
+    import pandas as pd
+
+    stats = summary_statistics_table(dataframe)
+
+    columns = dataframe.columns
+    
+    for col in columns:
+        plt.figure(figsize=(10,5))
+        plt.grid()
+        counts,bins,_ = plt.hist(
+            dataframe[col],
+            bins = 100,
+            color = 'deeppink',
+            edgecolor = 'black',
+            linewidth = 0.2,
+            alpha=0.3
+        )
+        
+        max_occ = counts.max()
+        
+        #Plot our mean on distribution
+        mean = stats[col]['Mean']
+        plt.vlines(
+            mean,
+            ymin=0,
+            ymax= 0.95* max_occ,
+            color='purple', 
+            label=f"Mean={mean:.4f}")
+        #Plot +/- standard-deviation
+        std = stats[col]['Standard-Deviation']
+        std_up = mean + std
+        std_down = mean - std
+        plt.vlines(
+            [std_up, std_down],
+            ymin=0,
+            ymax= 0.4* max_occ,
+            color='blue', 
+            alpha=0.7,
+            label=rf"$\sigma = \pm${std:.4f}")
+        #Plot 2-sigma moves
+        std_up2 = mean + std*2
+        std_down2 = mean - std*2
+        plt.vlines(
+            [std_up2, std_down2],
+            ymin=0,
+            ymax= 0.2* max_occ,
+            color='blueviolet', 
+            alpha=0.7,
+            label=rf"2$\sigma = \pm${std*2:.4f}")
+        #Plot 3-sigma moves
+        std_up3 = mean + std*3
+        std_down3 = mean - std*3
+        plt.vlines(
+            [std_up3, std_down3],
+            ymin=0,
+            ymax= 0.1* max_occ,
+            color='red',
+            alpha=0.7,
+            label=rf"3$\sigma =  \pm${std*3:.4f}")
+
+        #Overlay a Bell-Curve
+
+        xmin, xmax = plt.xlim()
+        x = np.linspace(xmin, xmax, 100)
+
+        p = st.norm.pdf(x, mean, std)
+
+
+
+        bin_width = bins[1] - bins[0]
+        scaled_p = p * len(dataframe[col].dropna()) * bin_width
+        plt.plot(x,scaled_p, color='black', alpha=0.3, label="Normal-Dist")
+
+        ax = plt.gca()
+
+        # [left, bottom, width, height] in percentages of the main figure
+        # This places it neatly in the empty upper-left quadrant
+        ax_inset = ax.inset_axes([1.1, 0, 0.35, 0.38])
+        ax_right = ax.inset_axes([1.1,0.55,0.35,0.38])
+        ax_right.hist(
+            dataframe[col],
+            bins=bins,
+            color="deeppink",
+            edgecolor="black",
+            linewidth=0.2,
+            alpha=0.3,
+            )
+        ax_right.plot(x, scaled_p, color="black", alpha=0.5)
+        ax_right.axvline(mean + 3 * std, color="red", linestyle="--", linewidth=1.5)
+        ax_right.grid(True, linestyle="--", alpha=0.5)
+
+        ax_right.set_xlim(std_up3*.85, bins[-1]*1.1)
+        ax_right.set_ylim(0,3)
+
+        ax_inset.grid(True, linestyle="--", alpha=0.5)
+
+        ax_inset.hist(
+            dataframe[col],
+            bins=bins,
+            color="deeppink",
+            edgecolor="black",
+            linewidth=0.2,
+            alpha=0.3,
+            )
+        
+        # Re-plot the fitted normal curve
+        ax_inset.plot(x, scaled_p, color="black", alpha=0.5)
+        
+        # Add the 3-sigma marker line inside the inset
+        ax_inset.axvline(mean - 3 * std, color="red", linestyle="--", linewidth=1.5)
+
+        ax_inset.set_xlim(1.10*bins[0],std_down3*.85)
+        ax_inset.set_ylim(0,3)
+
+
+        ax_right.set_title("Right-Tail Focus")
+        ax_inset.set_title("Left-Tail Focus")
+        #Clean Up plot and label
+        plt.ylabel("# of occurrences")
+        plt.xlabel("Return in %-decimal: ie. 1% = 0.01")
+        plt.title(f"{col} Return Distribution")
+        plt.legend()
+        
+        plt.show()
